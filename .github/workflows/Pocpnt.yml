@@ -7,6 +7,9 @@ on:
     branches: ["main"]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -29,33 +32,50 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
-        with:
-          packages: "platform-tools platforms;android-35 build-tools;35.0.0"
+
+      - name: Accept Android licenses and install build components
+        run: |
+          set -e
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0"
 
       - name: Extract Android app sources
         run: |
-          unzip -o app.zip -d extracted
+          set -e
+          rm -rf extracted
+          unzip -q -o app.zip -d extracted
+
           if [ -f extracted/build.gradle ]; then
             cp -a extracted/. .
           elif [ -f extracted/app/build.gradle ]; then
             cp -a extracted/. .
+          elif [ -f build.gradle ] && [ -f settings.gradle ]; then
+            echo "app.zip has no Gradle project; using the existing project files"
           else
             echo "The archive does not contain a Gradle Android project"
             find extracted -maxdepth 3 -type f | sort
             exit 1
           fi
 
+          test -f settings.gradle
+          test -f build.gradle
+          test -f app/build.gradle
+
       - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew 2>/dev/null || true
 
       - name: Build debug APK
         run: |
+          set -e
           if [ -x ./gradlew ]; then
-            ./gradlew assembleDebug --stacktrace
+            ./gradlew assembleDebug --stacktrace --no-daemon
           elif [ -f ./gradlew ]; then
-            bash ./gradlew assembleDebug --stacktrace
+            bash ./gradlew assembleDebug --stacktrace --no-daemon
           else
-            gradle assembleDebug --stacktrace
+            gradle assembleDebug --stacktrace --no-daemon
           fi
 
       - name: Upload APK
