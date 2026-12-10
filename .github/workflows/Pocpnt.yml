@@ -32,19 +32,21 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          # The action's default package list includes the obsolete "tools" package,
+          # which sdkmanager can no longer resolve and which caused this job to fail.
+          packages: platform-tools
 
-      - name: Accept Android licenses and install build components
+      - name: Install Android build components
         run: |
-          set -e
-          yes | sdkmanager --licenses >/dev/null 2>&1 || true
-          sdkmanager \
-            "platform-tools" \
+          set -euo pipefail
+          sdkmanager --install \
             "platforms;android-35" \
             "build-tools;35.0.0"
 
       - name: Extract Android app sources
         run: |
-          set -e
+          set -euo pipefail
           rm -rf extracted
           unzip -q -o app.zip -d extracted
 
@@ -69,7 +71,7 @@ jobs:
 
       - name: Build debug APK
         run: |
-          set -e
+          set -euo pipefail
           if [ -x ./gradlew ]; then
             ./gradlew assembleDebug --stacktrace --no-daemon
           elif [ -f ./gradlew ]; then
